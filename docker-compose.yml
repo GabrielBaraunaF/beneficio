@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  wildfly-ejb:
+    build:
+      context: ./beneficio-ejb
+      dockerfile: Dockerfile
+    container_name: beneficio-wildfly
+    hostname: wildfly-ejb
+    ports:
+      - "8080:8080"
+      - "9990:9990"
+    networks:
+      - beneficio-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  spring-backend:
+    build:
+      context: .
+      dockerfile: ./beneficio-backend/Dockerfile
+    container_name: beneficio-backend
+    ports:
+      - "8090:8090"
+    networks:
+      - beneficio-network
+    environment:
+      - WILDFLY_HOST=wildfly-ejb
+      - WILDFLY_PORT=8080
+    depends_on:
+      wildfly-ejb:
+        condition: service_healthy
+    restart: on-failure
+
+  angular-frontend:
+    build:
+      context: ./front/frontend
+      dockerfile: Dockerfile
+    container_name: beneficio-frontend
+    ports:
+      - "4200:80"
+    networks:
+      - beneficio-network
+    depends_on:
+      - spring-backend
+
+networks:
+  beneficio-network:
+    driver: bridge
+
